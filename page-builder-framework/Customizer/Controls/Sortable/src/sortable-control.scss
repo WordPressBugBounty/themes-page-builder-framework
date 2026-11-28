@@ -1,26 +1,51 @@
+@import "../../Base/src/wp-colors";
+
 .wpbf-customize-control-sortable {
 	ul.ui-sortable {
+		// Light borders, like the items on WordPress' menu screen; as tall as the other fields. The whole row drags
+		// (move cursor), the eye shows or hides the part.
 		li {
-			padding: 5px 10px;
-			border: 1px solid #333;
+			display: flex;
+			align-items: center;
+			min-height: $wpbf-field-height;
+			padding: 0 10px;
+			color: $wpbf-text;
 			background: #fff;
+			border: 1px solid $wpbf-light-border;
+			border-radius: $wpbf-field-radius;
+			cursor: move;
 
 			.dashicons {
+				color: $wpbf-text-muted;
+
 				&.dashicons-menu {
-					float: right;
+					order: 2;
+					margin-left: auto;
 				}
 
 				&.visibility {
 					margin-right: 10px;
+					cursor: pointer;
+
+					&:hover {
+						color: $wpbf-accent;
+					}
 				}
 			}
 
-			&.invisible {
-				color: #aaa;
-				border: 1px dashed #aaa;
+			// The control's own 12px follow the last part.
+			&:last-child {
+				margin-bottom: 0;
+			}
 
-				.dashicons.visibility {
-					color: #aaa;
+			// Hidden parts: faded, with a dashed border.
+			&.invisible {
+				color: #a7aaad;
+				background: transparent;
+				border: 1px dashed #ccc;
+
+				.dashicons {
+					color: #a7aaad;
 				}
 			}
 		}

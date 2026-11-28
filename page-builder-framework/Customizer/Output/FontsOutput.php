@@ -177,7 +177,188 @@ class FontsOutput {
 			}
 		}
 
-		return $this->schemeRelativeFontUrls( $google_fonts_css_to_print );
+		return $this->schemeRelativeFontUrls( $this->mergeVariableFontWeights( $google_fonts_css_to_print ) );
+
+	}
+
+	/**
+	 * Remove downloaded Google Fonts nothing uses any more (a font switched off or replaced): their stored CSS and their
+	 * files. Runs before a cache refresh (CustomizerCss::refreshWithFonts()); a font picked again is downloaded again.
+	 *
+	 * Only files the theme downloaded go (the ones its stored CSS points to), so other fonts in wp-content/fonts (the
+	 * WordPress Font Library's) stay. Not on multisite: the sites share that folder but each has its own font list.
+	 */
+	public function removeUnusedFonts() {
+
+		if ( is_multisite() ) {
+			return;
+		}
+
+		$stored = $this->fonts_util->getDownloadedGoogleFontsCss();
+
+		if ( empty( $stored ) ) {
+			return;
+		}
+
+		$in_use = array();
+
+		foreach ( $this->googleFontsToUse() as $font_family => $variants ) {
+			$slug = $this->fonts_util->slugifyFontFamily( $font_family );
+
+			foreach ( array_keys( $variants ) as $variant ) {
+				$in_use[ $slug . '_' . ( '400' === (string) $variant ? 'regular' : $variant ) ] = true;
+			}
+		}
+
+		$kept    = array_intersect_key( $stored, $in_use );
+		$removed = array_diff_key( $stored, $in_use );
+
+		if ( empty( $removed ) ) {
+			return;
+		}
+
+		// Files the kept fonts still use (a variable font shares one file across weights).
+		$kept_files = array();
+
+		foreach ( $kept as $css ) {
+			foreach ( $this->fontFiles( $css ) as $file ) {
+				$kept_files[ $file ] = true;
+			}
+		}
+
+		$fonts_dir = wp_normalize_path( WP_CONTENT_DIR . '/fonts' );
+		$dirs      = array();
+
+		foreach ( $removed as $css ) {
+			foreach ( $this->fontFiles( $css ) as $file ) {
+				if ( isset( $kept_files[ $file ] ) ) {
+					continue;
+				}
+
+				$path = wp_normalize_path( $fonts_dir . '/' . $file );
+
+				// Only files inside wp-content/fonts/<family>/.
+				if ( 0 !== strpos( $path, $fonts_dir . '/' ) || false !== strpos( $file, '..' ) ) {
+					continue;
+				}
+
+				if ( is_file( $path ) ) {
+					wp_delete_file( $path );
+				}
+
+				$dirs[ dirname( $path ) ] = true;
+			}
+		}
+
+		// Family folders left empty.
+		foreach ( array_keys( $dirs ) as $dir ) {
+			if ( is_dir( $dir ) && ! ( new \FilesystemIterator( $dir ) )->valid() ) {
+				rmdir( $dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- An empty folder we created.
+			}
+		}
+
+		update_option( 'wpbf_downloaded_google_fonts_css', $kept );
+
+		// The list of downloaded families and variants, without the removed ones.
+		$list = get_option( 'wpbf_downloaded_google_fonts', array() );
+
+		if ( is_array( $list ) ) {
+			foreach ( $list as $font_family => $variants ) {
+				$slug                 = $this->fonts_util->slugifyFontFamily( $font_family );
+				$list[ $font_family ] = array_values(
+					array_filter(
+						(array) $variants,
+						function ( $variant ) use ( $slug, $kept ) {
+							return isset( $kept[ $slug . '_' . $variant ] );
+						}
+					)
+				);
+
+				if ( empty( $list[ $font_family ] ) ) {
+					unset( $list[ $font_family ] );
+				}
+			}
+
+			update_option( 'wpbf_downloaded_google_fonts', $list );
+		}
+
+	}
+
+	/**
+	 * The font files a stored @font-face CSS points to, as "<family folder>/<file>" below wp-content/fonts.
+	 *
+	 * @param string $css The stored CSS of one font variant.
+	 *
+	 * @return string[]
+	 */
+	private function fontFiles( $css ) {
+
+		preg_match_all( '#/fonts/([^/\s\'")]+/[^/\s\'")]+\.(?:woff2?|ttf|otf))#i', (string) $css, $matches );
+
+		return array_unique( $matches[1] );
+
+	}
+
+	/**
+	 * One @font-face rule per font file: variable fonts (Inter, Roboto, Open Sans ...) serve every weight from the same
+	 * file, so Google's CSS repeats the rule per weight with only the weight changed. Rules that differ in nothing but
+	 * the weight become one rule with a weight range ("font-weight: 400 700"). Static fonts have a file per weight and
+	 * stay as they are.
+	 *
+	 * @param string $css The Google Fonts CSS (@font-face rules only).
+	 *
+	 * @return string
+	 */
+	private function mergeVariableFontWeights( $css ) {
+
+		if ( ! preg_match_all( '/@font-face\s*\{[^}]*\}/i', $css, $matches ) ) {
+			return $css;
+		}
+
+		$weight_pattern = '/font-weight\s*:\s*(\d+)\s*;/i';
+		$groups         = array();
+		$order          = array();
+
+		foreach ( $matches[0] as $block ) {
+			if ( ! preg_match( $weight_pattern, $block, $weight ) ) {
+				$order[] = array( 'block' => $block );
+				continue;
+			}
+
+			// Everything but the weight: family, style, file and character range.
+			$key = preg_replace( $weight_pattern, '', $block );
+
+			if ( ! isset( $groups[ $key ] ) ) {
+				$groups[ $key ] = array(
+					'block'   => $block,
+					'weights' => array(),
+				);
+				$order[]        = array( 'key' => $key );
+			}
+
+			$groups[ $key ]['weights'][] = (int) $weight[1];
+		}
+
+		$merged = '';
+
+		foreach ( $order as $item ) {
+			if ( isset( $item['block'] ) ) {
+				$merged .= $item['block'] . "\n";
+				continue;
+			}
+
+			$group   = $groups[ $item['key'] ];
+			$weights = array_unique( $group['weights'] );
+			$block   = $group['block'];
+
+			if ( count( $weights ) > 1 ) {
+				$block = preg_replace( $weight_pattern, 'font-weight: ' . min( $weights ) . ' ' . max( $weights ) . ';', $block, 1 );
+			}
+
+			$merged .= $block . "\n";
+		}
+
+		return $merged;
 
 	}
 
@@ -215,9 +396,69 @@ class FontsOutput {
 			return;
 		}
 
+		$preload = $this->textFontFile( $css );
+
+		if ( $preload ) {
+			// The text font's Latin file, so body text shows in it sooner.
+			echo '<link rel="preload" href="' . esc_url( $preload ) . '" as="font" type="font/woff2" crossorigin>' . "\n";
+		}
+
 		?>
 		<style class="wpbf-google-fonts"><?php echo $css; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Font-face rules built from Google's stylesheet. ?></style>
 		<?php
+
+	}
+
+	/**
+	 * The Latin woff2 file of the text font (Typography -> Text, when its Font Settings switch is on) at its chosen weight
+	 * and style, from the printed Google Fonts CSS. Empty when the text font isn't a downloaded Google font.
+	 *
+	 * @param string $css The printed Google Fonts CSS.
+	 *
+	 * @return string The file URL, or ''.
+	 */
+	private function textFontFile( $css ) {
+
+		$font = get_theme_mod( 'page_font_toggle' ) ? get_theme_mod( 'page_font_family' ) : false;
+
+		if ( ! is_array( $font ) || empty( $font['font-family'] ) ) {
+			return '';
+		}
+
+		$variant = isset( $font['variant'] ) ? (string) $font['variant'] : 'regular';
+		$style   = false !== strpos( $variant, 'italic' ) ? 'italic' : 'normal';
+		$weight  = (int) str_replace( array( 'regular', 'italic' ), '', $variant );
+		$weight  = $weight ? $weight : 400;
+
+		preg_match_all( '/@font-face\s*\{[^}]*\}/i', $css, $blocks );
+
+		foreach ( $blocks[0] as $block ) {
+			$is_family = preg_match( "/font-family\s*:\s*['\"]?" . preg_quote( $font['font-family'], '/' ) . "['\"]?\s*;/i", $block );
+			$is_style  = preg_match( '/font-style\s*:\s*' . $style . '\s*;/i', $block );
+			$is_latin  = preg_match( '/unicode-range\s*:\s*U\+0000-00FF/i', $block );
+
+			if ( ! $is_family || ! $is_style || ! $is_latin ) {
+				continue;
+			}
+
+			// A single weight or a range ("400 700").
+			if ( ! preg_match( '/font-weight\s*:\s*(\d+)(?:\s+(\d+))?\s*;/i', $block, $w ) ) {
+				continue;
+			}
+
+			$min = (int) $w[1];
+			$max = isset( $w[2] ) ? (int) $w[2] : $min;
+
+			if ( $weight < $min || $weight > $max ) {
+				continue;
+			}
+
+			if ( preg_match( '/url\(\s*[\'"]?([^\'")]+\.woff2)[\'"]?\s*\)/i', $block, $url ) ) {
+				return $url[1];
+			}
+		}
+
+		return '';
 
 	}
 
@@ -322,6 +563,46 @@ class FontsOutput {
 	}
 
 	/**
+	 * Whether a typography option's font is used at all: its "Font Settings" switch is on (the CSS only prints it then,
+	 * see inc/customizer/styles/typography.php and header.php), and for the logo / tagline fonts there's a text logo.
+	 * Options without a known switch (child themes, plugins) always count.
+	 *
+	 * @param string $option_id The typography option.
+	 *
+	 * @return bool
+	 */
+	private function isFontInUse( $option_id ) {
+
+		$toggles = array(
+			'page_font_family'                  => 'page_font_toggle',
+			'menu_logo_font_family'             => 'menu_logo_font_toggle',
+			'menu_logo_description_font_family' => 'menu_logo_description_toggle',
+			'menu_font_family'                  => 'menu_font_family_toggle',
+			'sub_menu_font_family'              => 'sub_menu_font_family_toggle',
+			'page_h1_font_family'               => 'page_h1_toggle',
+			'page_h2_font_family'               => 'page_h2_toggle',
+			'page_h3_font_family'               => 'page_h3_toggle',
+			'page_h4_font_family'               => 'page_h4_toggle',
+			'page_h5_font_family'               => 'page_h5_toggle',
+			'page_h6_font_family'               => 'page_h6_toggle',
+			'footer_font_family'                => 'footer_font_toggle',
+		);
+
+		if ( ! isset( $toggles[ $option_id ] ) ) {
+			return true;
+		}
+
+		if ( ! get_theme_mod( $toggles[ $option_id ] ) ) {
+			return false;
+		}
+
+		$logo_fonts = array( 'menu_logo_font_family', 'menu_logo_description_font_family' );
+
+		return ! ( in_array( $option_id, $logo_fonts, true ) && get_theme_mod( 'custom_logo' ) );
+
+	}
+
+	/**
 	 * Collect Google Fonts used by the theme that are not already downloaded.
 	 *
 	 * @return array Associative array of font-family as the key and associative array of variants to use and their CSS content.
@@ -332,6 +613,10 @@ class FontsOutput {
 		$control_values = [];
 
 		foreach ( OptionSchema::ofType( 'typography' ) as $option_id => $entry ) {
+			if ( ! $this->isFontInUse( $option_id ) ) {
+				continue;
+			}
+
 			$value = isset( $entry['storage'] ) && 'option' === $entry['storage'] ? get_option( $option_id ) : get_theme_mod( $option_id );
 
 			if ( ! $value ) {
@@ -385,6 +670,8 @@ class FontsOutput {
 			}
 		}
 
+		$google_fonts_to_use = $this->withMoreWeights( $google_fonts_to_use );
+
 		$existing_downloaded_css = $this->fonts_util->getDownloadedGoogleFontsCss();
 
 		foreach ( $google_fonts_to_use as $google_font_family => $google_font_variants ) {
@@ -400,6 +687,98 @@ class FontsOutput {
 		}
 
 		return $google_fonts_to_use;
+
+	}
+
+	/**
+	 * More weights than the one picked, so bold and italic text (and other weights a page uses) show in the real font
+	 * instead of one the browser fakes:
+	 * - every font: regular, bold (700), italic and bold italic, where the font has them;
+	 * - variable fonts: every weight. One file holds them all, so they cost no extra download. A font counts as variable
+	 *   once two of its downloaded weights share a file (see variableStyles()); until then it has the four above.
+	 * Browsers only download the files a page actually uses.
+	 *
+	 * @param array $fonts Font family => [ variant => CSS ].
+	 *
+	 * @return array The same, with the added variants (CSS '' until downloaded).
+	 */
+	private function withMoreWeights( $fonts ) {
+
+		if ( empty( $fonts ) ) {
+			return $fonts;
+		}
+
+		if ( ! FontsStore::initialized() ) {
+			FontsStore::init();
+		}
+
+		$stored = $this->fonts_util->getDownloadedGoogleFontsCss();
+
+		foreach ( $fonts as $font_family => $variants ) {
+			$entry     = isset( FontsStore::$google_fonts[ $font_family ] ) ? FontsStore::$google_fonts[ $font_family ] : null;
+			$available = $entry && is_array( $entry->variants ) ? $entry->variants : array();
+
+			if ( empty( $available ) ) {
+				continue;
+			}
+
+			$wanted = array( 'regular', '700', 'italic', '700italic' );
+
+			foreach ( $this->variableStyles( $font_family, $stored ) as $style ) {
+				foreach ( $available as $variant ) {
+					if ( ( 'italic' === $style ) === ( false !== strpos( $variant, 'italic' ) ) ) {
+						$wanted[] = $variant;
+					}
+				}
+			}
+
+			foreach ( array_unique( $wanted ) as $variant ) {
+				if ( ! isset( $fonts[ $font_family ][ $variant ] ) && in_array( $variant, $available, true ) && in_array( $variant, self::FONT_VARIANTS, true ) ) {
+					$fonts[ $font_family ][ $variant ] = '';
+				}
+			}
+		}
+
+		return $fonts;
+
+	}
+
+	/**
+	 * The styles ('normal', 'italic') in which a downloaded font is variable: two of its weights in that style use the
+	 * same file for the same characters.
+	 *
+	 * @param string $font_family The font family.
+	 * @param array  $stored The downloaded fonts' CSS (FontsUtil::getDownloadedGoogleFontsCss()).
+	 *
+	 * @return string[]
+	 */
+	private function variableStyles( $font_family, $stored ) {
+
+		$prefix = $this->fonts_util->slugifyFontFamily( $font_family ) . '_';
+		$seen   = array();
+		$styles = array();
+
+		foreach ( $stored as $key => $css ) {
+			if ( 0 !== strpos( $key, $prefix ) || ! preg_match_all( '/@font-face\s*\{[^}]*\}/i', (string) $css, $blocks ) ) {
+				continue;
+			}
+
+			foreach ( $blocks[0] as $block ) {
+				if ( ! preg_match( '/font-style\s*:\s*(\w+)/i', $block, $style ) || ! preg_match( '/font-weight\s*:\s*(\d+)/i', $block, $weight ) || ! preg_match( '/url\(\s*[\'"]?([^\'")]+)/i', $block, $url ) ) {
+					continue;
+				}
+
+				$file = $style[1] . '|' . basename( $url[1] );
+
+				if ( isset( $seen[ $file ] ) && $seen[ $file ] !== $weight[1] ) {
+					$styles[ strtolower( $style[1] ) ] = true;
+				}
+
+				$seen[ $file ] = $weight[1];
+			}
+		}
+
+		return array_keys( $styles );
 
 	}
 

@@ -174,6 +174,15 @@ wpbf_customizer_field()
 	->id( 'excerpt_more' )
 	->label( __( 'Excerpt Indicator', 'page-builder-framework' ) )
 	->priority( 1 )
+	// The indicator is glued to the last word ("many..."); a space typed at the start is kept for " Read on".
+	->sanitizeCallback(
+		function ( $value ) {
+			$value = (string) $value;
+			$space = '' !== $value && ' ' === $value[0] ? ' ' : '';
+
+			return $space . sanitize_text_field( $value );
+		}
+	)
 	->partialRefresh( [
 		'blogexcerptindicator' => array(
 			'selector'        => '.entry-summary',
@@ -353,7 +362,6 @@ foreach ( $archives as $archive ) {
 	wpbf_customizer_field()
 		->id( $archive . '_custom_width' )
 		->label( __( 'Custom Content Width', 'page-builder-framework' ) )
-		->description( __( 'Default: 1200px', 'page-builder-framework' ) )
 		->priority( 0 )
 		->transport( 'postMessage' )
 		->addToSection( 'wpbf_' . $archive . '_options' );
@@ -657,7 +665,6 @@ foreach ( $singles as $single ) {
 	wpbf_customizer_field()
 		->id( $single . '_custom_width' )
 		->label( __( 'Custom Content Width', 'page-builder-framework' ) )
-		->description( __( 'Default: 1200px', 'page-builder-framework' ) )
 		->priority( 0 )
 		->transport( 'postMessage' )
 		->addToSection( 'wpbf_' . $single . '_options' );
@@ -698,8 +705,7 @@ foreach ( $singles as $single ) {
 	wpbf_customizer_field()
 		->id( $single . '_sortable_footer' )
 		->label( __( 'Footer', 'page-builder-framework' ) )
-		->choices( array(
-			'readmore'   => __( 'Read More', 'page-builder-framework' ),
+		->choices( array( // No "Read More": a single post has nothing more to read (and no template for it).
 			'categories' => __( 'Categories', 'page-builder-framework' ),
 			'tags'       => __( 'Tags', 'page-builder-framework' ),
 		) )

@@ -1,3 +1,6 @@
+@import "../../Base/src/wp-colors";
+@import "../../Base/src/reset-button";
+
 // Slider controls: wpbf-slider (range + number), wpbf-input-slider and wpbf-responsive-input-slider (range + text field).
 :is(.wpbf-customize-control-slider, .wpbf-customize-control-input-slider) {
 	.wpbf-control-label {
@@ -9,52 +12,31 @@
 		padding-right: 30px;
 	}
 
+	// Static, so the reset button lines up with the control's label row (its first row), whatever sits in between.
 	.wpbf-control-form {
-		position: relative;
-		margin-bottom: 12px;
-
-		&:hover {
-			.wpbf-control-reset {
-				opacity: 1;
-			}
-		}
+		position: static;
 	}
 
+	// The reset button shows while the pointer is anywhere on the control (not just on the fields, so it doesn't
+	// flicker on the way to it), fading in like the tooltips.
+	&:hover .wpbf-control-reset {
+		opacity: 1;
+		visibility: visible;
+	}
+
+	// The reset button: shows on hover and keyboard focus, on the label row.
 	.wpbf-control-reset {
-		display: flex;
-		align-items: center;
-		justify-content: center;
+		@include wpbf-reset-button;
+		top: 3px; // The label row.
 		right: 0;
-		position: absolute;
-		padding: 0;
-		width: 16px;
-		height: 16px;
-		color: #50575e;
-		background-color: transparent;
-		border-radius: 50%;
-		border-width: 0;
 		opacity: 0;
-		cursor: pointer;
-		transition: all 0.3s;
-		z-index: 3;
+		visibility: hidden;
 
-		// a11y: support tab focus.
-		&:focus {
+		// Stays visible for the keyboard only (after a click it hides again once the pointer leaves).
+		&:focus-visible {
 			opacity: 1;
+			visibility: visible;
 		}
-	}
-
-	.wpbf-control-reset:hover i {
-		color: #f00;
-		transform: rotate(-45deg);
-	}
-
-	.wpbf-control-reset i {
-		font-size: 12px;
-		width: auto;
-		height: auto;
-		transform: rotate(45deg);
-		transition: transform 0.3s;
 	}
 
 	.wpbf-control-cols {
@@ -71,23 +53,21 @@
 		text-align: right;
 	}
 
+	// The number field looks like any WordPress text field (core's field styles apply).
 	.wpbf-control-input {
-		font-size: 12px;
 		text-align: center;
-		background-color: #f7f7f7;
-		border-color: #bbb;
-		border-radius: 4px;
 		z-index: 2;
 	}
 
+	// The range: light track, round knob in the admin color (like the block editor's sliders).
 	:is(.wpbf-control-slider, .wpbf-control-input-slider) {
 		position: relative;
 		padding: 0;
 		margin: 0;
 		width: 100%;
-		height: 5px;
-		border-radius: 2.5px;
-		background-color: #bdc3c7;
+		height: 4px;
+		border-radius: 2px;
+		background-color: $wpbf-light-border;
 		outline: none;
 		-webkit-appearance: none;
 	}
@@ -95,54 +75,49 @@
 	:is(.wpbf-control-slider, .wpbf-control-input-slider)::-webkit-slider-thumb {
 		-webkit-appearance: none;
 		appearance: none;
-		width: 16px;
-		height: 16px;
+		width: 14px;
+		height: 14px;
+		border: 0;
 		border-radius: 50%;
-		background-color: #f0f0f0;
-		cursor: pointer;
-		border: 1px solid #999;
+		background-color: $wpbf-accent;
 		box-shadow: none;
-		-webkit-transition:
-			background-color 0.15s ease-in-out,
-			box-shadow 150ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;
-		transition:
-			background-color 0.15s ease-in-out,
-			box-shadow 150ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;
-	}
-
-	:is(.wpbf-control-slider, .wpbf-control-input-slider)::-webkit-slider-thumb:hover,
-	:is(.wpbf-control-slider, .wpbf-control-input-slider)::-webkit-slider-thumb:focus {
-		background-color: #e7e7e7;
-	}
-
-	:is(.wpbf-control-slider, .wpbf-control-input-slider):active::-webkit-slider-thumb {
-		background-color: #e7e7e7;
+		cursor: pointer;
+		transition: box-shadow 0.15s ease-in-out;
 	}
 
 	:is(.wpbf-control-slider, .wpbf-control-input-slider)::-moz-range-thumb {
-		width: 16px;
-		height: 16px;
+		width: 14px;
+		height: 14px;
 		border: 0;
 		border-radius: 50%;
-		background-color: #f0f0f0;
-		cursor: pointer;
-		border: 1px solid #999;
+		background-color: $wpbf-accent;
 		box-shadow: none;
-		-moz-transition:
-			background-color 0.15s ease-in-out,
-			box-shadow 150ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;
-		transition:
-			background-color 0.15s ease-in-out,
-			box-shadow 150ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;
+		cursor: pointer;
+		transition: box-shadow 0.15s ease-in-out;
 	}
 
-	:is(.wpbf-control-slider, .wpbf-control-input-slider)::-moz-range-thumb:hover,
-	:is(.wpbf-control-slider, .wpbf-control-input-slider)::-moz-range-thumb:focus {
-		background-color: #e7e7e7;
+	:is(.wpbf-control-slider, .wpbf-control-input-slider):hover::-webkit-slider-thumb {
+		background-color: $wpbf-accent-dark;
+	}
+
+	:is(.wpbf-control-slider, .wpbf-control-input-slider):hover::-moz-range-thumb {
+		background-color: $wpbf-accent-dark;
+	}
+
+	:is(.wpbf-control-slider, .wpbf-control-input-slider):focus-visible::-webkit-slider-thumb {
+		box-shadow:
+			0 0 0 2px #fff,
+			0 0 0 4px $wpbf-accent;
+	}
+
+	:is(.wpbf-control-slider, .wpbf-control-input-slider):focus-visible::-moz-range-thumb {
+		box-shadow:
+			0 0 0 2px #fff,
+			0 0 0 4px $wpbf-accent;
 	}
 
 	::-moz-range-track {
-		background-color: #bdc3c7;
+		background-color: $wpbf-light-border;
 		border: 0;
 	}
 
@@ -154,10 +129,6 @@
 
 // wpbf-slider: the number takes little room.
 .wpbf-customize-control-slider {
-	.wpbf-control-reset {
-		bottom: 22px;
-	}
-
 	.wpbf-control-left-col {
 		width: 90%;
 	}
@@ -173,10 +144,6 @@
 
 // wpbf-input-slider and wpbf-responsive-input-slider: room for the text field.
 .wpbf-customize-control-input-slider {
-	.wpbf-control-reset {
-		bottom: 36px;
-	}
-
 	.wpbf-control-left-col {
 		display: flex;
 		align-items: center;
@@ -185,13 +152,5 @@
 
 	.wpbf-control-right-col {
 		width: 25%;
-	}
-
-	.wpbf-control-input {
-		transition: box-shadow 0.15s;
-	}
-
-	.wpbf-control-input:focus {
-		background-color: #fff;
 	}
 }

@@ -1,3 +1,5 @@
+@import "../../Base/src/reset-button";
+
 .wpbf-customize-control-margin-padding {
 	.wpbf-control-label {
 		position: relative;
@@ -8,53 +10,31 @@
 		padding-right: 30px;
 	}
 
+	// Static, so the reset button lines up with the control's label row (its first row).
 	.wpbf-control-form {
-		position: relative;
-		// margin-bottom: 12px;
-
-		&:hover {
-			.wpbf-control-reset {
-				opacity: 1;
-			}
-		}
+		position: static;
 	}
 
+	// The reset button shows while the pointer is anywhere on the control (not just on the fields, so it doesn't
+	// flicker on the way to it), fading in like the tooltips.
+	&:hover .wpbf-control-reset {
+		opacity: 1;
+		visibility: visible;
+	}
+
+	// The reset button: shows on hover and keyboard focus, on the label row.
 	.wpbf-control-reset {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		bottom: 50px;
+		@include wpbf-reset-button;
+		top: 3px; // The label row.
 		right: 0;
-		position: absolute;
-		padding: 0;
-		width: 16px;
-		height: 16px;
-		color: #50575e;
-		background-color: transparent;
-		border-radius: 50%;
-		border-width: 0;
 		opacity: 0;
-		cursor: pointer;
-		transition: all 0.3s;
-		z-index: 3;
+		visibility: hidden;
 
-		// a11y: support tab focus.
-		&:focus {
+		// Stays visible for the keyboard only (after a click it hides again once the pointer leaves).
+		&:focus-visible {
 			opacity: 1;
+			visibility: visible;
 		}
-	}
-
-	.wpbf-control-reset:hover i {
-		color: #f00;
-		transform: rotate(-45deg);
-	}
-
-	.wpbf-control-reset i {
-		font-size: 12px;
-		width: auto;
-		height: auto;
-		transform: rotate(45deg);
-		transition: transform 0.3s;
 	}
 
 	.wpbf-control-cols {
@@ -81,20 +61,12 @@
 		width: 25%;
 	}
 
+	// Looks like any WordPress text field (core's field styles apply).
 	.wpbf-control-input {
 		padding-left: 3px;
 		padding-right: 3px;
-		font-size: 12px;
 		text-align: center;
-		background-color: #f7f7f7;
-		border-color: #bbb;
-		border-radius: 4px;
 		z-index: 2;
-		transition: box-shadow 0.15s;
-
-		&:focus {
-			background-color: #fff;
-		}
 	}
 
 	.wpbf-control-unit {

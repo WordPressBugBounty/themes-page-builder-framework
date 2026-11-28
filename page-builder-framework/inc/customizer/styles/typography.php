@@ -27,8 +27,17 @@ $wpbf_saved_font = function ( $toggle_id, $font_id ) {
 
 };
 
-// Page font and color.
-wpbf_css_font( 'body, button, input, optgroup, select, textarea, h1, h2, h3, h4, h5, h6', $wpbf_saved_font( 'page_font_toggle', 'page_font_family' ) );
+// Page font and color. Headings only take the family: the text weight (usually 400) would take away their bold
+// (700 in the stylesheet) when their own font settings are off.
+$wpbf_page_font = $wpbf_saved_font( 'page_font_toggle', 'page_font_family' );
+
+wpbf_css_font( 'body, button, input, optgroup, select, textarea', $wpbf_page_font );
+
+if ( is_array( $wpbf_page_font ) ) {
+	unset( $wpbf_page_font['variant'] );
+}
+
+wpbf_css_font( 'h1, h2, h3, h4, h5, h6', $wpbf_page_font );
 
 wpbf_css( 'body', array( 'color' => '{page_font_color}' ), array( 'when' => 'page_font_color' ) );
 
@@ -42,7 +51,8 @@ $wpbf_fonts = array(
 	'h4'                                                => array( 'page_h4_toggle', 'page_h4_font_family' ),
 	'h5'                                                => array( 'page_h5_toggle', 'page_h5_font_family' ),
 	'h6'                                                => array( 'page_h6_toggle', 'page_h6_font_family' ),
-	'.wpbf-page-footer'                                 => array( 'footer_font_toggle', 'footer_font_family' ),
+	// The footer's menus too: .wpbf-menu gets the Navigation font directly, which beat the inherited footer font.
+	'.wpbf-page-footer, .wpbf-page-footer .wpbf-menu'   => array( 'footer_font_toggle', 'footer_font_family' ),
 );
 
 foreach ( $wpbf_fonts as $wpbf_selector => $wpbf_font ) {

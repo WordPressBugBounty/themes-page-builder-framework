@@ -23,9 +23,11 @@
 defined( 'ABSPATH' ) || die( "Can't access directly" );
 
 $wpbf_menu_position = wpbf_mod( 'menu_position' );
+// Text logo and tagline sizes. Tablet up to the desktop breakpoint, where the mobile header (and the image logo's
+// tablet width) starts.
 $wpbf_devices       = array(
 	'desktop' => '',
-	'tablet'  => 'max-medium',
+	'tablet'  => 'max-desktop',
 	'mobile'  => 'max-mobile',
 );
 
@@ -48,14 +50,18 @@ $wpbf_custom_logo = get_theme_mod( 'custom_logo' );
 
 if ( ! $wpbf_custom_logo ) {
 
-	wpbf_css_font( '.wpbf-logo a, .wpbf-mobile-logo a', get_theme_mod( 'menu_logo_font_toggle' ) ? wpbf_css_saved_mod( 'menu_logo_font_family' ) : false, true );
+	// The centered menu holds the logo inside the menu: the extra selector beats the menu's own color and size
+	// (.wpbf-navigation .wpbf-menu a). Logo options left empty still follow the menu there.
+	$wpbf_logo_link = '.wpbf-logo a, .wpbf-mobile-logo a, .wpbf-menu-centered .wpbf-menu .wpbf-logo a';
 
-	wpbf_css( '.wpbf-logo a, .wpbf-mobile-logo a', array( 'color' => '{menu_logo_color}' ), array( 'when' => 'menu_logo_color' ) );
-	wpbf_css( '.wpbf-logo a:hover, .wpbf-mobile-logo a:hover', array( 'color' => '{menu_logo_color_alt}' ), array( 'when' => 'menu_logo_color_alt' ) );
+	wpbf_css_font( $wpbf_logo_link, get_theme_mod( 'menu_logo_font_toggle' ) ? wpbf_css_saved_mod( 'menu_logo_font_family' ) : false, true );
+
+	wpbf_css( $wpbf_logo_link, array( 'color' => '{menu_logo_color}' ), array( 'when' => 'menu_logo_color' ) );
+	wpbf_css( '.wpbf-logo a:hover, .wpbf-mobile-logo a:hover, .wpbf-menu-centered .wpbf-menu .wpbf-logo a:hover', array( 'color' => '{menu_logo_color_alt}' ), array( 'when' => 'menu_logo_color_alt' ) );
 
 	foreach ( $wpbf_devices as $wpbf_device => $wpbf_media ) {
 		wpbf_css(
-			'.wpbf-logo a, .wpbf-mobile-logo a',
+			$wpbf_logo_link,
 			array( 'font-size' => '{menu_logo_font_size.' . $wpbf_device . '|px}' ),
 			array(
 				'media' => $wpbf_media,
@@ -106,7 +112,7 @@ if ( ! $wpbf_custom_logo && get_theme_mod( 'menu_logo_description' ) ) {
 }
 
 // Navigation. The height prints for a saved 0 too, as before.
-wpbf_css( '.wpbf-nav-wrapper', array( 'max-width' => '{menu_width}' ), array( 'when' => 'menu_width' ) );
+wpbf_css( '.wpbf-nav-wrapper', array( 'max-width' => '{menu_width|px}' ), array( 'when' => 'menu_width' ) );
 
 wpbf_css(
 	'.wpbf-nav-wrapper',
@@ -190,10 +196,7 @@ foreach ( array( 'top', 'right', 'bottom', 'left' ) as $wpbf_side ) {
 	wpbf_css(
 		$wpbf_sub_menu . ' .sub-menu a',
 		array( 'padding-' . $wpbf_side => '{sub_menu_padding.' . $wpbf_side . '}px' ),
-		array(
-			'when'  => 'sub_menu_padding.' . $wpbf_side,
-			'parts' => true,
-		)
+		array( 'parts' => true ) // No 'when': a saved 0 must print too.
 	);
 }
 
@@ -216,10 +219,7 @@ foreach ( array( 'top', 'right', 'bottom', 'left' ) as $wpbf_side ) {
 	wpbf_css(
 		'.wpbf-mobile-menu a, .wpbf-mobile-menu .menu-item-has-children .wpbf-submenu-toggle',
 		array( 'padding-' . $wpbf_side => '{mobile_menu_padding.' . $wpbf_side . '}px' ),
-		array(
-			'when'  => 'mobile_menu_padding.' . $wpbf_side,
-			'parts' => true,
-		)
+		array( 'parts' => true ) // No 'when': a saved 0 must print too.
 	);
 }
 
@@ -280,15 +280,18 @@ wpbf_css(
 );
 
 wpbf_css( '.wpbf-mobile-menu .wpbf-submenu-toggle', array( 'color' => '{mobile_menu_submenu_arrow_color}' ), array( 'when' => 'mobile_menu_submenu_arrow_color' ) );
-wpbf_css( '.wpbf-mobile-menu a, .wpbf-mobile-menu .menu-item-has-children .wpbf-submenu-toggle', array( 'font-size' => '{mobile_menu_font_size|px}' ), array( 'when' => 'mobile_menu_font_size' ) );
+// Printed whenever saved, like the menu font size: a saved 16px (the default) must beat a desktop size other than 16.
+wpbf_css(
+	'.wpbf-mobile-menu a, .wpbf-mobile-menu .menu-item-has-children .wpbf-submenu-toggle',
+	array( 'font-size' => '{mobile_menu_font_size|px}' ),
+	array(
+		'saved' => true,
+		'when'  => 'mobile_menu_font_size',
+	)
+);
 
-/*
- * Mobile sub menu. The indent is added to the mobile menu's left padding of old versions (mobile_menu_padding_left,
- * moved into the padding option by inc/backwards-compatibility.php; 20 when it's gone), as before.
- */
-$wpbf_indent_base = (float) get_theme_mod( 'mobile_menu_padding_left', '20' );
-
-wpbf_css( '.wpbf-mobile-menu .sub-menu a', array( 'padding-left' => 'calc({mobile_sub_menu_indent}px + ' . $wpbf_indent_base . 'px)' ), array( 'when' => 'mobile_sub_menu_indent' ) );
+// Mobile sub menu. The indent is added to the mobile menu's left padding (Mobile Navigation -> Padding, 20 by default).
+wpbf_css( '.wpbf-mobile-menu .sub-menu a', array( 'padding-left' => 'calc({mobile_sub_menu_indent}px + {mobile_menu_padding.left}px)' ), array( 'when' => 'mobile_sub_menu_indent' ) );
 wpbf_css( '.wpbf-mobile-menu .sub-menu a', array( 'background-color' => '{mobile_sub_menu_bg_color}' ), array( 'when' => 'mobile_sub_menu_bg_color' ) );
 wpbf_css( '.wpbf-mobile-menu .sub-menu a:hover', array( 'background-color' => '{mobile_sub_menu_bg_color_alt}' ), array( 'when' => 'mobile_sub_menu_bg_color_alt' ) );
 wpbf_css( '.wpbf-mobile-menu .sub-menu .wpbf-submenu-toggle', array( 'color' => '{mobile_sub_menu_arrow_color}' ), array( 'when' => 'mobile_sub_menu_arrow_color' ) );
@@ -316,7 +319,7 @@ if ( 'none' !== wpbf_mod( 'pre_header_layout' ) ) {
 		array( 'when' => 'pre_header_height' )
 	);
 
-	wpbf_css( '.wpbf-inner-pre-header', array( 'max-width' => '{pre_header_width}' ), array( 'when' => 'pre_header_width' ) );
+	wpbf_css( '.wpbf-inner-pre-header', array( 'max-width' => '{pre_header_width|px}' ), array( 'when' => 'pre_header_width' ) );
 	wpbf_css( '.wpbf-pre-header', array( 'background-color' => '{pre_header_bg_color}' ), array( 'when' => 'pre_header_bg_color' ) );
 	wpbf_css( '.wpbf-pre-header', array( 'color' => '{pre_header_font_color}' ), array( 'when' => 'pre_header_font_color' ) );
 	wpbf_css( '.wpbf-pre-header a', array( 'color' => '{pre_header_accent_color}' ), array( 'when' => 'pre_header_accent_color' ) );

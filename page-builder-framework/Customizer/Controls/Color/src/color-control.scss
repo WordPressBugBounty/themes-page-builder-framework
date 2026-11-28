@@ -1,3 +1,9 @@
+@import "../../Base/src/wp-colors";
+@import "../../Base/src/reset-button";
+@import "../../Base/src/tooltip-look";
+
+$wpbf-color-group-swatch: 42px; // The room of a swatch in a row of states.
+
 .wpbf-customize-control-color {
 	.wpbf-control-form {
 		position: relative;
@@ -119,10 +125,6 @@
 		height: 20px;
 	}
 
-	.wpbf-color-input-wrapper {
-		margin-top: 15px;
-	}
-
 	.wpbf-color-input-control {
 		position: relative;
 		display: flex;
@@ -146,9 +148,9 @@
 
 	.wpbf-color-input:focus,
 	.wpbf-color-input:active {
-		box-shadow: 0 0 0 1px #2271b1;
+		box-shadow: 0 0 0 1px $wpbf-accent;
 		outline: none;
-		border-color: #2271b1;
+		border-color: $wpbf-accent;
 	}
 
 	.wpbf-color-preview-wrapper {
@@ -165,8 +167,7 @@
 		z-index: 2;
 	}
 
-	.wpbf-color-preview,
-	.wpbf-control-reset {
+	.wpbf-color-preview {
 		position: absolute;
 		padding: 0;
 		background-color: transparent;
@@ -181,30 +182,24 @@
 		border-width: 0;
 	}
 
-	.wpbf-control-reset {
+	// The picker's last row: the color code and the reset beside it, centered on each other.
+	.wpbf-color-input-row {
 		display: flex;
 		align-items: center;
-		justify-content: center;
-		top: 4px;
-		right: 35px;
-		width: 17px;
-		height: 17px;
-		border-radius: 50%;
-		border-width: 0;
-		z-index: 3;
-	}
+		gap: 8px;
+		margin-top: 15px;
 
-	.wpbf-control-reset:hover i {
-		color: #f00;
-		transform: rotate(-45deg);
-	}
+		.wpbf-color-input-wrapper {
+			flex: 1;
+		}
 
-	.wpbf-control-reset i {
-		font-size: 12px;
-		width: auto;
-		height: auto;
-		transform: rotate(45deg);
-		transition: transform 0.2s;
+		.wpbf-control-reset {
+			@include wpbf-reset-button;
+			position: static;
+			flex-shrink: 0;
+			width: 30px;
+			height: 30px;
+		}
 	}
 
 	.wpbf-color-swatches {
@@ -240,41 +235,29 @@
 		transform: scale(1.1, 1.1);
 	}
 
+	// The 'tooltip' label style: the label as a tooltip above the color circle (the shared tooltip look).
 	.wpbf-label-tooltip {
+		@include wpbf-tooltip-box;
 		position: absolute;
-		bottom: 45px;
+		bottom: calc(100% + 8px);
 		left: -8px;
-		padding: 7px 10px 3px; // The 4px of bottom side is handled by label / description's margin-bottom.
-		width: auto; // just for fallback for max-content.
 		width: max-content;
-		max-width: 100px;
-		color: #fff;
-		background-color: rgba(0, 0, 0, 0.7);
-		border-radius: 4px;
-		opacity: 0;
-		visibility: hidden;
-		transition: all 0.2s;
+		max-width: 160px;
+		transform: translateY($wpbf-tooltip-shift);
+		--wpbf-tooltip-pointer: 24px;
 
-		&::before {
-			content: "";
-			position: absolute;
-			bottom: -8px;
-			left: 19px;
-			border-width: 8px 7px 0 7px;
-			border-style: solid;
-			border-color: rgba(0, 0, 0, 0.7) transparent transparent transparent;
-		}
-
-		.customize-control-title {
-			line-height: 1.2;
+		.customize-control-title,
+		.customize-control-description {
+			margin: 0;
+			color: inherit;
+			font-size: inherit;
+			line-height: inherit;
 		}
 	}
 
-	.wpbf-trigger-circle-wrapper {
-		&:hover ~ .wpbf-label-tooltip {
-			opacity: 1;
-			visibility: visible;
-		}
+	.wpbf-trigger-circle-wrapper:hover ~ .wpbf-label-tooltip {
+		@include wpbf-tooltip-shown;
+		transform: translateY(0);
 	}
 
 	&[data-wpbf-parent-control-type="wpbf-multicolor"] {
@@ -282,22 +265,64 @@
 		margin-bottom: 20px;
 		padding-right: 0;
 		width: 35px;
-
-		.wpbf-control-reset {
-			top: -19px;
-			right: 8px;
-		}
 	}
 
 	&[data-wpbf-parent-control-type="wpbf-typography"] {
 		.colorPickerContainer {
 			top: 55px;
 		}
+	}
 
-		.wpbf-control-reset {
-			top: 30px;
-			right: auto;
-			left: 35px;
+	// Rows of states (ColorForm.tsx): the first color's row leaves room on the right for the other swatches, which sit
+	// on the same row (the controls float, like all Customizer controls). Every swatch has its caption below it.
+	&.wpbf-color-group-leader {
+		width: calc(100% - var(--wpbf-color-group-members, 0) * #{$wpbf-color-group-swatch});
+
+		.wpbf-control-left-col {
+			padding-right: 4px;
+			width: calc(100% - #{$wpbf-color-group-swatch});
 		}
+
+		.wpbf-control-right-col {
+			width: $wpbf-color-group-swatch;
+		}
+	}
+
+	&.wpbf-color-group-member {
+		clear: none;
+		width: $wpbf-color-group-swatch;
+	}
+
+	// Each swatch's circle sits at the right of its room, so the last one ends where a single color's circle ends.
+	.wpbf-color-group-swatch {
+		display: flex;
+		justify-content: flex-end;
+		position: relative;
+		width: $wpbf-color-group-swatch;
+	}
+
+	// A swatch's name ("Normal", "Hover", "Active") shows as a tooltip above its circle (the shared tooltip look), on
+	// hover and for keyboard focus.
+	.wpbf-color-group-caption {
+		@include wpbf-tooltip-box;
+		position: absolute;
+		bottom: calc(100% + 8px);
+		right: 16.5px; // The middle of the 33px circle.
+		white-space: nowrap;
+		transform: translate(50%, $wpbf-tooltip-shift);
+		z-index: 10;
+	}
+
+	.wpbf-color-group-swatch:hover .wpbf-color-group-caption,
+	.wpbf-color-group-swatch:has(:focus-visible) .wpbf-color-group-caption {
+		@include wpbf-tooltip-shown;
+		pointer-events: none;
+		transform: translate(50%, 0);
+	}
+
+	// The color whose picker is open (a single color or a swatch in a row of states).
+	.wpbf-control-form:has(.colorPickerContainer.is-open) .wpbf-trigger-circle-wrapper {
+		border-color: $wpbf-accent;
+		box-shadow: 0 0 0 1px $wpbf-accent;
 	}
 }
