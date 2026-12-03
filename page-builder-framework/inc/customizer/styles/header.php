@@ -25,7 +25,7 @@ defined( 'ABSPATH' ) || die( "Can't access directly" );
 $wpbf_menu_position = wpbf_mod( 'menu_position' );
 // Text logo and tagline sizes. Tablet up to the desktop breakpoint, where the mobile header (and the image logo's
 // tablet width) starts.
-$wpbf_devices       = array(
+$wpbf_devices = array(
 	'desktop' => '',
 	'tablet'  => 'max-desktop',
 	'mobile'  => 'max-mobile',
@@ -185,7 +185,7 @@ wpbf_css(
 );
 
 if ( wpbf_mod( 'sub_menu_separator' ) ) {
-	wpbf_css( $wpbf_sub_menu . ' li', array( 'border-bottom' => '1px solid #f5f5f7' ), array( 'always' => true ) );
+	wpbf_css( $wpbf_sub_menu . ' li', array( 'border-bottom' => '1px solid #f1f5f9' ), array( 'always' => true ) );
 	wpbf_css( $wpbf_sub_menu . ' li', array( 'border-bottom-color' => '{sub_menu_separator_color}' ), array( 'when' => 'sub_menu_separator_color' ) );
 	wpbf_css( $wpbf_sub_menu . ' li:last-child', array( 'border-bottom' => 'none' ), array( 'always' => true ) );
 }

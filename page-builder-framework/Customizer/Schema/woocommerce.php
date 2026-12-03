@@ -73,7 +73,7 @@ return array(
 	),
 	'woocommerce_single_price_color' => array(
 		'type'    => 'color',
-		'default' => '#3e4349',
+		'default' => '#1e293b',
 	),
 	'woocommerce_single_price_size' => array(
 		'type'    => 'input-slider',
@@ -85,11 +85,11 @@ return array(
 	),
 	'woocommerce_single_tabs_background_color' => array(
 		'type'    => 'color',
-		'default' => '#dedee5', // As the stylesheet (var(--base-color)).
+		'default' => '#e2e8f0', // As the stylesheet (var(--base-color)).
 	),
 	'woocommerce_single_tabs_background_color_alt' => array(
 		'type'    => 'color',
-		'default' => '#f5f5f7',
+		'default' => '#f1f5f9',
 	),
 	'woocommerce_single_tabs_background_color_active' => array(
 		'type'    => 'color',
@@ -97,7 +97,7 @@ return array(
 	),
 	'woocommerce_single_tabs_font_color' => array(
 		'type'    => 'color',
-		'default' => '#3e4349',
+		'default' => '#1e293b',
 	),
 	'woocommerce_single_tabs_font_color_alt' => array(
 		'type'    => 'color',
@@ -133,11 +133,11 @@ return array(
 	),
 	'woocommerce_message_notice_color' => array(
 		'type'    => 'color',
-		'default' => '#4fe190',
+		'default' => '#15803d',
 	),
 	'woocommerce_error_notice_color' => array(
 		'type'    => 'color',
-		'default' => '#ff6347',
+		'default' => '#c62828',
 	),
 	'woocommerce_notice_bg_color' => array(
 		'type'    => 'color',
@@ -222,7 +222,7 @@ return array(
 	),
 	'woocommerce_loop_sale_background_color' => array(
 		'type'    => 'color',
-		'default' => '#4fe190',
+		'default' => '#15803d',
 	),
 	'woocommerce_loop_sale_font_color' => array(
 		'type'    => 'color',
@@ -234,7 +234,7 @@ return array(
 	),
 	'woocommerce_loop_title_color' => array(
 		'type'    => 'color',
-		'default' => '#3e4349',
+		'default' => '#1e293b',
 	),
 	'woocommerce_loop_price_size' => array(
 		'type'    => 'input-slider',
@@ -242,7 +242,7 @@ return array(
 	),
 	'woocommerce_loop_price_color' => array(
 		'type'    => 'color',
-		'default' => '#3e4349',
+		'default' => '#1e293b',
 	),
 	'woocommerce_loop_out_of_stock_notice' => array(
 		'type'    => 'select',

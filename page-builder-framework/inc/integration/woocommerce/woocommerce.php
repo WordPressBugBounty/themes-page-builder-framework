@@ -9,27 +9,6 @@
 defined( 'ABSPATH' ) || die( "Can't access directly" );
 
 /**
- * Change inline styles location.
- *
- * @param string $location The stylesheet handle.
- *
- * @return string The updated stylesheet handle.
- */
-function wpbf_woo_change_inline_style_location( $location ) {
-
-	// Don't change location if WooCommerce scripts are removed.
-	if ( ! apply_filters( 'wpbf_woocommerce_scripts', true ) ) {
-		return $location;
-	}
-
-	$location = wpbf_is_premium() ? 'wpbf-premium-woocommerce' : 'wpbf-woocommerce';
-
-	return $location;
-
-}
-add_filter( 'wpbf_add_inline_style', 'wpbf_woo_change_inline_style_location' );
-
-/**
  * WooCommerce theme setup.
  */
 function wpbf_woo_theme_setup() {
@@ -46,11 +25,10 @@ function wpbf_woo_theme_setup() {
 }
 add_action( 'after_setup_theme', 'wpbf_woo_theme_setup' );
 
-// Remove default WooCommerce styles.
-add_filter( 'woocommerce_enqueue_styles', '__return_empty_array' );
-
 /**
  * Enqueue scripts & styles.
+ *
+ * WooCommerce's own stylesheets load as they are; the theme's look goes on top (see docs/WOOCOMMERCE-PLAN.md).
  */
 function wpbf_woo_scripts() {
 
@@ -58,14 +36,10 @@ function wpbf_woo_scripts() {
 		return;
 	}
 
-	// WooCommerce layout.
-	wp_enqueue_style( 'wpbf-woocommerce-layout', get_template_directory_uri() . '/css/min/woocommerce-layout-min.css', '', WPBF_VERSION );
-
-	// WooCommerce.
-	wp_enqueue_style( 'wpbf-woocommerce', get_template_directory_uri() . '/css/min/woocommerce-min.css', '', WPBF_VERSION );
-
-	// WooCommerce smallscreen.
-	wp_enqueue_style( 'wpbf-woocommerce-smallscreen', get_template_directory_uri() . '/css/min/woocommerce-smallscreen-min.css', '', WPBF_VERSION );
+	// The theme's look, after WooCommerce's own stylesheets: Woo enqueues them on this hook too, and its callback is
+	// added when the plugin loads (before the theme), so this one comes after them. Premium's Woo styles and the
+	// Customizer CSS file are enqueued at 11, after this.
+	wp_enqueue_style( 'wpbf-woocommerce', get_template_directory_uri() . '/css/min/woocommerce-min.css', array(), WPBF_VERSION );
 
 	// WooCommerce.
 	wp_enqueue_script( 'wpbf-woocommerce', get_template_directory_uri() . '/assets/woocommerce/js/woocommerce.js', array( 'jquery' ), WPBF_VERSION, true );
@@ -77,6 +51,35 @@ function wpbf_woo_scripts() {
 
 }
 add_action( 'wp_enqueue_scripts', 'wpbf_woo_scripts', 10 );
+
+/**
+ * The theme's look for the WooCommerce Cart and Checkout blocks.
+ *
+ * Woo prints its block styles late (usually at the end of the page), so ours prints at the very end, after them,
+ * and only when Woo's block styles were printed on the page.
+ */
+function wpbf_woo_block_styles() {
+
+	if ( ! apply_filters( 'wpbf_woocommerce_scripts', true ) ) {
+		return;
+	}
+
+	$woo_block_styles = array_filter(
+		wp_styles()->done,
+		function ( $handle ) {
+			return 0 === strpos( $handle, 'wc-blocks' );
+		}
+	);
+
+	if ( ! $woo_block_styles ) {
+		return;
+	}
+
+	wp_register_style( 'wpbf-woocommerce-blocks', get_template_directory_uri() . '/css/min/woocommerce-blocks-min.css', array(), WPBF_VERSION );
+	wp_print_styles( 'wpbf-woocommerce-blocks' );
+
+}
+add_action( 'wp_footer', 'wpbf_woo_block_styles', 30 );
 
 /**
  * Render WooCommerce customizer settings.

@@ -1,19 +1,19 @@
 /* Colors */
 
 // Defaults
-$base-color-val: #dedee5;
-$base-color-alt-val: #f5f5f7;
+$base-color-val: #e2e8f0;
+$base-color-alt-val: #f1f5f9;
 
-$brand-color-val: #3e4349;
-$brand-color-alt-val: #6d7680;
+$brand-color-val: #1e293b;
+$brand-color-alt-val: #475569;
 
-$accent-color-val: #3ba9d2;
-$accent-color-alt-val: #79c4e0;
+$accent-color-val: #2563eb;
+$accent-color-alt-val: #3b82f6;
 
-$red: tomato; // #ff6347
-$green: #4fe190;
-$yellow: #e8bb1a;
-$blue: #308AE0;
+$red: #c62828;
+$green: #15803d;
+$yellow: #a16207;
+$blue: #2563eb; // The accent color.
 
 // Variables
 $base-color: var(--base-color);

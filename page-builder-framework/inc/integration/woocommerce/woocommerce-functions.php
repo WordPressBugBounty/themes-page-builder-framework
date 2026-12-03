@@ -133,7 +133,7 @@ function wpbf_woo_output_content_wrapper() {
 
 	do_action( 'wpbf_sidebar_left' );
 
-	echo '<main id="main" class="wpbf-main wpbf-medium-2-3' . wpbf_archive_class() . '">';
+	echo '<main id="main" class="wpbf-main wpbf-medium-2-3' . esc_attr( wpbf_archive_class() ) . '">';
 
 	do_action( 'wpbf_main_content_open' );
 
@@ -410,7 +410,7 @@ function wpbf_woo_loop_category() {
 		global $product;
 		$categories = function_exists( 'wc_get_product_category_list' ) ? wc_get_product_category_list( get_the_ID(), ',', '', '' ) : $product->get_categories( ',', '', '' );
 
-		$categories = strip_tags( $categories );
+		$categories = wp_strip_all_tags( $categories );
 		if ( $categories ) {
 			list( $parent_category ) = explode( ',', $categories );
 			echo esc_html( $parent_category );
@@ -427,7 +427,7 @@ function wpbf_woo_loop_category() {
 function wpbf_woo_loop_title() {
 
 	echo '<a href="' . esc_url( get_the_permalink() ) . '" class="woocommerce-LoopProduct-link woocommerce-loop-product__link">';
-	echo '<h3 class="woocommerce-loop-product__title">' . get_the_title() . '</h3>';
+	echo '<h3 class="woocommerce-loop-product__title">' . wp_kses_post( get_the_title() ) . '</h3>';
 	echo '</a>';
 
 }
@@ -511,7 +511,6 @@ function wpbf_woo_loop_content() {
  */
 function wpbf_loop_columns() {
 
-	// $products_per_row = json_decode( get_theme_mod( 'woocommerce_loop_products_per_row' ), true );
 	$products_per_row = get_theme_mod( 'woocommerce_loop_products_per_row' );
 	$columns          = wpbf_get_theme_mod_value( $products_per_row, 'desktop', 4, true );
 
@@ -564,16 +563,18 @@ function wpbf_woo_menu_item( $markup = 'li' ) {
 	// Construct.
 	$menu_item = '<' . $markup . ' class="' . esc_attr( $css_classes ) . '">';
 
-	$menu_item .= '<a href="' . esc_url( $cart_url ) . '" title="' . esc_attr( $title ) . '">';
+	// The link's name for screen readers: "Shopping Cart", then the count ("2 items in cart"). No title attribute: screen
+	// readers read it as well, so they said "Shopping Cart" twice.
+	$menu_item .= '<a href="' . esc_url( $cart_url ) . '">';
 
-	$menu_item .= '<span class="screen-reader-text">' . __( 'Shopping Cart', 'page-builder-framework' ) . '</span>';
+	$menu_item .= '<span class="screen-reader-text">' . esc_html( $title ) . '</span>';
 
 	$menu_item .= apply_filters( 'wpbf_woo_before_menu_item', '' );
 
 	$menu_item .= $icon;
 
 	if ( 'hide' !== get_theme_mod( 'woocommerce_menu_item_count' ) ) {
-		$menu_item .= '<span class="wpbf-woo-menu-item-count">' . wp_kses_data( $cart_count ) . '<span class="screen-reader-text">' . __( 'Items in Cart', 'page-builder-framework' ) . '</span></span>';
+		$menu_item .= '<span class="wpbf-woo-menu-item-count">' . wp_kses_data( $cart_count ) . '<span class="screen-reader-text"> ' . esc_html( _n( 'item in cart', 'items in cart', $cart_count, 'page-builder-framework' ) ) . '</span></span>';
 	}
 
 	$menu_item .= apply_filters( 'wpbf_woo_after_menu_item', '' );
@@ -643,7 +644,7 @@ function wpbf_woo_menu_icon_mobile() {
 	$menu_item .= wpbf_woo_menu_item();
 	$menu_item .= '</ul>';
 
-	echo $menu_item;
+	echo $menu_item; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Cart menu item markup, escaped where it is built.
 
 }
 add_action( 'wpbf_before_mobile_toggle', 'wpbf_woo_menu_icon_mobile' );
@@ -659,17 +660,41 @@ function wpbf_woo_fragments( $fragments ) {
 	global $woocommerce;
 
 	ob_start();
-	echo wpbf_woo_menu_item();
+	echo wpbf_woo_menu_item(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Cart menu item markup, escaped where it is built.
 	$fragments['li.wpbf-woo-menu-item'] = ob_get_clean();
 
 	ob_start();
-	echo wpbf_woo_menu_item( $markup = 'div' );
+	echo wpbf_woo_menu_item( 'div' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Cart menu item markup, escaped where it is built.
 	$fragments['div.wpbf-woo-menu-item'] = ob_get_clean();
 
 	return $fragments;
 
 }
 add_filter( 'woocommerce_add_to_cart_fragments', 'wpbf_woo_fragments' );
+
+/**
+ * Give WooCommerce's stored cart menu item a name that changes with the cart menu item's settings.
+ *
+ * WooCommerce keeps the cart menu item in the visitor's browser and shows that stored copy on every page load until the
+ * cart changes. Without this, a changed icon or "Count" setting only showed for visitors with something in the cart
+ * after their cart changed (also in the Customizer preview, which reads the previewed values here). The Premium
+ * Add-On does the same for its own cart menu item settings.
+ *
+ * @param string $name The storage name.
+ *
+ * @return string The storage name.
+ */
+function wpbf_woo_menu_item_fragment_name( $name ) {
+
+	$values = array(
+		get_theme_mod( 'woocommerce_menu_item_icon', 'cart' ),
+		get_theme_mod( 'woocommerce_menu_item_count' ),
+	);
+
+	return $name . '_' . substr( md5( wp_json_encode( $values ) ), 0, 8 );
+
+}
+add_filter( 'woocommerce_cart_fragment_name', 'wpbf_woo_menu_item_fragment_name' );
 
 /**
  * Prevent redirection inside `wpbf_woo_single_add_to_cart` ajax request.
@@ -679,9 +704,9 @@ add_filter( 'woocommerce_add_to_cart_fragments', 'wpbf_woo_fragments' );
  *
  * @return string The modified redirection url.
  */
-function wpbf_woo_single_add_to_cart_prevent_redirect( $location, $status ) {
+function wpbf_woo_single_add_to_cart_prevent_redirect( $location, $status ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- Matches the wp_redirect filter signature.
 
-	if ( ! wp_doing_ajax() || ! isset( $_POST['action'] ) || 'wpbf_woo_single_add_to_cart' !== $_POST['action'] ) {
+	if ( ! wp_doing_ajax() || ! isset( $_POST['action'] ) || 'wpbf_woo_single_add_to_cart' !== $_POST['action'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Only reads which Ajax action is running; nothing is saved here.
 		return $location;
 	}
 
@@ -704,9 +729,11 @@ function wpbf_woo_single_add_to_cart() {
 		wc_clear_notices();
 		wp_send_json_success( $notices );
 	} else {
-		$notice_notices = wc_get_notices( 'notice' );
-		$error_notices  = wc_get_notices( 'error' );
-		$notices        = array_merge( $error_notices, $error_notices );
+		// Errors and plain notices apart, so the script shows each in its own style.
+		$notices = array(
+			'error'  => wc_get_notices( 'error' ),
+			'notice' => wc_get_notices( 'notice' ),
+		);
 
 		wc_clear_notices();
 		wp_send_json_error( $notices, 401 );
@@ -723,7 +750,7 @@ function wpbf_woo_before_quantity_input_field() {
 	?>
 
 	<button type="button" class="wpbf-qty-control wpbf-qty-decrease">
-		<span class="screen-reader-text"><?php _e( 'Decrease quantity', 'page-builder-framework' ); ?></span>
+		<span class="screen-reader-text"><?php esc_html_e( 'Decrease quantity', 'page-builder-framework' ); ?></span>
 	</button>
 
 	<?php
@@ -736,7 +763,7 @@ function wpbf_woo_after_quantity_input_field() {
 	?>
 
 	<button type="button" class="wpbf-qty-control wpbf-qty-increase">
-		<span class="screen-reader-text"><?php _e( 'Increase quantity', 'page-builder-framework' ); ?></span>
+		<span class="screen-reader-text"><?php esc_html_e( 'Increase quantity', 'page-builder-framework' ); ?></span>
 	</button>
 
 	<?php
@@ -758,7 +785,7 @@ add_action( 'wp', 'wpbf_woo_qty_increase_decrease_button' );
 /**
  * Filter Nested Category Layout for WooCommerce product wrapper classes.
  *
- * @param array $classes The product wrapper classes
+ * @param array $classes The product wrapper classes.
  *
  * @return array $classes The updated product wrapper classes
  */

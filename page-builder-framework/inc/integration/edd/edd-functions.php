@@ -39,13 +39,18 @@ function wpbf_is_edd_archive() {
 }
 
 /**
- * Determin if we're on an EDD page.
+ * Determine if we're on an EDD page.
+ *
+ * EDD 3 has a Confirmation page and a Receipt page: edd_is_success_page() only knows the Confirmation page when there
+ * is one, so the Receipt page (EDD's "success_page" option) is checked on its own.
  *
  * @return boolean.
  */
 function wpbf_is_edd_page() {
 
-	if ( is_singular( 'download' ) || is_post_type_archive( 'download' ) || is_tax( 'download_category' ) || is_tax( 'download_tag' ) || edd_is_checkout() || edd_is_success_page() || edd_is_failed_transaction_page() || edd_is_purchase_history_page() ) {
+	$receipt_page = edd_get_option( 'success_page', false );
+
+	if ( is_singular( 'download' ) || is_post_type_archive( 'download' ) || is_tax( 'download_category' ) || is_tax( 'download_tag' ) || edd_is_checkout() || edd_is_success_page() || ( $receipt_page && is_page( $receipt_page ) ) || edd_is_failed_transaction_page() || edd_is_purchase_history_page() ) {
 		return true;
 	} else {
 		return false;
@@ -149,6 +154,10 @@ add_filter( 'wpbf_sidebar_layout', 'wpbf_edd_sidebar_layout' );
 
 /**
  * Construct cart menu item.
+ *
+ * @param string $markup The wrapper element, li by default.
+ *
+ * @return string The cart menu item markup.
  */
 function wpbf_edd_menu_item( $markup = 'li' ) {
 
@@ -166,16 +175,18 @@ function wpbf_edd_menu_item( $markup = 'li' ) {
 	// Construct.
 	$menu_item = '<' . $markup . ' class="' . esc_attr( $css_classes ) . '">';
 
-	$menu_item .= '<a href="' . esc_url( $cart_url ) . '" title="' . esc_attr( $title ) . '">';
+	// The link's name for screen readers: "Shopping Cart", then the count ("2 items in cart"). No title attribute: screen
+	// readers read it as well, so they said "Shopping Cart" twice.
+	$menu_item .= '<a href="' . esc_url( $cart_url ) . '">';
 
-	$menu_item .= '<span class="screen-reader-text">' . __( 'Shopping Cart', 'page-builder-framework' ) . '</span>';
+	$menu_item .= '<span class="screen-reader-text">' . esc_html( $title ) . '</span>';
 
 	$menu_item .= apply_filters( 'wpbf_edd_before_menu_item', '' );
 
 	$menu_item .= $icon;
 
 	if ( 'hide' !== get_theme_mod( 'edd_menu_item_count' ) ) {
-		$menu_item .= '<span class="wpbf-edd-menu-item-count">' . wp_kses_data( $cart_count ) . '<span class="screen-reader-text">' . __( 'Items in Cart', 'page-builder-framework' ) . '</span></span>';
+		$menu_item .= '<span class="wpbf-edd-menu-item-count">' . wp_kses_data( $cart_count ) . '<span class="screen-reader-text"> ' . esc_html( _n( 'item in cart', 'items in cart', $cart_count, 'page-builder-framework' ) ) . '</span></span>';
 	}
 
 	$menu_item .= apply_filters( 'wpbf_edd_after_menu_item', '' );
@@ -245,7 +256,7 @@ function wpbf_edd_menu_icon_mobile() {
 	$menu_item .= wpbf_edd_menu_item();
 	$menu_item .= '</ul>';
 
-	echo $menu_item;
+	echo $menu_item; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Cart menu item markup, escaped where it is built.
 
 }
 add_action( 'wpbf_before_mobile_toggle', 'wpbf_edd_menu_icon_mobile' );
@@ -276,12 +287,92 @@ function wpbf_edd_fragments() {
 
 	check_ajax_referer( 'edd_ajax_nonce', 'security' );
 
-	echo wpbf_edd_menu_item();
+	echo wpbf_edd_menu_item(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Cart menu item markup, escaped where it is built.
 	die();
 
 }
 add_action( 'wp_ajax_wpbf_edd_fragments', 'wpbf_edd_fragments' );
 add_action( 'wp_ajax_nopriv_wpbf_edd_fragments', 'wpbf_edd_fragments' );
+
+/**
+ * Download archives: the price and buy button instead of "Read more", no author and date.
+ *
+ * Downloads use the blog's archive layout. A download's author and date mean nothing to a buyer, and EDD's own
+ * downloads grid shows the purchase button, so the archive does the same.
+ *
+ * @param array $layout The blog layout (template parts for header, content, footer).
+ *
+ * @return array The updated layout.
+ */
+function wpbf_edd_archive_layout( $layout ) {
+
+	if ( ! wpbf_is_edd_archive() || ! function_exists( 'edd_get_purchase_link' ) ) {
+		return $layout;
+	}
+
+	if ( is_array( $layout['template_parts_header'] ) ) {
+		$layout['template_parts_header'] = array_values( array_diff( $layout['template_parts_header'], array( 'meta' ) ) );
+	}
+
+	$footer = is_array( $layout['template_parts_footer'] ) ? $layout['template_parts_footer'] : array();
+	$footer = array_values( array_diff( $footer, array( 'readmore' ) ) );
+
+	array_unshift( $footer, 'edd-purchase' );
+
+	$layout['template_parts_footer'] = $footer;
+
+	return $layout;
+
+}
+add_filter( 'wpbf_blog_layout', 'wpbf_edd_archive_layout' );
+
+/**
+ * Empty checkout: a button to the downloads (EDD only says "Your cart is empty.").
+ *
+ * @return string The button, or nothing when the downloads archive is switched off.
+ */
+function wpbf_edd_browse_downloads_button() {
+
+	$url = get_post_type_archive_link( 'download' );
+
+	if ( ! $url ) {
+		return '';
+	}
+
+	// translators: %s: EDD's name for downloads (plural), "Downloads" by default.
+	$text = apply_filters( 'wpbf_edd_browse_downloads_text', sprintf( __( 'Browse %s', 'page-builder-framework' ), edd_get_label_plural() ) );
+
+	return '<p class="wpbf-edd-browse-downloads"><a class="wpbf-button wpbf-button-primary" href="' . esc_url( $url ) . '">' . esc_html( $text ) . '</a></p>';
+
+}
+
+/**
+ * Empty checkout ([download_checkout] shortcode): the button below EDD's message.
+ */
+function wpbf_edd_empty_checkout() {
+
+	echo wpbf_edd_browse_downloads_button(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in wpbf_edd_browse_downloads_button().
+
+}
+add_action( 'edd_cart_empty', 'wpbf_edd_empty_checkout', 20 );
+
+/**
+ * Empty checkout (Checkout block): the button below EDD's message.
+ *
+ * @param string $content The block's HTML.
+ *
+ * @return string The updated HTML.
+ */
+function wpbf_edd_empty_checkout_block( $content ) {
+
+	if ( edd_get_cart_contents() || edd_cart_has_fees() ) {
+		return $content;
+	}
+
+	return $content . wpbf_edd_browse_downloads_button();
+
+}
+add_filter( 'render_block_edd/checkout', 'wpbf_edd_empty_checkout_block' );
 
 /**
  * Remove post navigation from EDD products.

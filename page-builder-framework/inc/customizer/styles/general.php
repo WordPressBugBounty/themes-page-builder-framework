@@ -227,8 +227,8 @@ wpbf_css( '.wpbf-button-primary', array( 'border-color' => '{button_primary_bord
 wpbf_css( '.wpbf-button-primary:hover', array( 'border-color' => '{button_primary_border_color_alt}' ), array( 'when' => 'button_border_width' ) );
 
 // Theme buttons: shape and colors. Primary buttons (also .wpbf-button) take these too, background and text as a pair;
-// their own colors below change them from there. Keep these selectors plain: a stronger one would beat a site's own
-// button CSS.
+// their own colors below change them from there (decided, see docs/PLAYBOOK.md). Keep these selectors plain: a
+// stronger one would beat a site's own button CSS.
 wpbf_css(
 	'.wpbf-button, input[type="submit"]',
 	array(
